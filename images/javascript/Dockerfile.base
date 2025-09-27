@@ -1,0 +1,10 @@
+FROM node:16-alpine
+
+# Set working directory
+WORKDIR /app
+
+# Set shell to bash
+SHELL ["/bin/bash", "-c"]
+
+# Default command
+CMD ["node", "--version"]

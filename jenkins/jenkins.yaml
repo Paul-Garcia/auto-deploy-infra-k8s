@@ -1,0 +1,234 @@
+jenkins:
+  systemMessage: "Whanos Infrastructure Jenkins"
+  numExecutors: 4
+  scmCheckoutRetryCount: 3
+  mode: NORMAL
+  labelString: "master"
+  
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "admin"
+          password: "admin"
+          properties:
+            - "hudson.security.HudsonPrivateSecurityRealm$Details"
+            - "hudson.tasks.Mailer$UserProperty"
+            - "jenkins.security.LastGrantedAuthoritiesProperty"
+
+  authorizationStrategy:
+    globalMatrix:
+      permissions:
+        - "Overall/Administer:admin"
+        - "Overall/Read:authenticated"
+
+  globalNodeProperties:
+    - envVars:
+        env:
+          - key: "DOCKER_HOST"
+            value: "unix:///var/run/docker.sock"
+
+jobs:
+  - name: "Whanos base images"
+    type: "folder"
+    jobs:
+      - name: "whanos-c"
+        type: "freestyle"
+        description: "Build Whanos C base image"
+        buildSteps:
+          - shell: |
+              cd /home/jenkins/workspace/whanos-images/images/c
+              docker build -t whanos-c:latest -f Dockerfile.base .
+              docker tag whanos-c:latest whanos-c:$(date +%Y%m%d-%H%M%S)
+        triggers:
+          - periodic: "0 2 * * *"
+          
+      - name: "whanos-java"
+        type: "freestyle"
+        description: "Build Whanos Java base image"
+        buildSteps:
+          - shell: |
+              cd /home/jenkins/workspace/whanos-images/images/java
+              docker build -t whanos-java:latest -f Dockerfile.base .
+              docker tag whanos-java:latest whanos-java:$(date +%Y%m%d-%H%M%S)
+        triggers:
+          - periodic: "0 2 * * *"
+          
+      - name: "whanos-javascript"
+        type: "freestyle"
+        description: "Build Whanos JavaScript base image"
+        buildSteps:
+          - shell: |
+              cd /home/jenkins/workspace/whanos-images/images/javascript
+              docker build -t whanos-javascript:latest -f Dockerfile.base .
+              docker tag whanos-javascript:latest whanos-javascript:$(date +%Y%m%d-%H%M%S)
+        triggers:
+          - periodic: "0 2 * * *"
+          
+      - name: "whanos-python"
+        type: "freestyle"
+        description: "Build Whanos Python base image"
+        buildSteps:
+          - shell: |
+              cd /home/jenkins/workspace/whanos-images/images/python
+              docker build -t whanos-python:latest -f Dockerfile.base .
+              docker tag whanos-python:latest whanos-python:$(date +%Y%m%d-%H%M%S)
+        triggers:
+          - periodic: "0 2 * * *"
+          
+      - name: "whanos-befunge"
+        type: "freestyle"
+        description: "Build Whanos Befunge base image"
+        buildSteps:
+          - shell: |
+              cd /home/jenkins/workspace/whanos-images/images/befunge
+              docker build -t whanos-befunge:latest -f Dockerfile.base .
+              docker tag whanos-befunge:latest whanos-befunge:$(date +%Y%m%d-%H%M%S)
+        triggers:
+          - periodic: "0 2 * * *"
+          
+      - name: "Build all base images"
+        type: "freestyle"
+        description: "Build all Whanos base images"
+        buildSteps:
+          - build:
+              projects: 
+                - "whanos-c"
+                - "whanos-java" 
+                - "whanos-javascript"
+                - "whanos-python"
+                - "whanos-befunge"
+              
+  - name: "Projects"
+    type: "folder"
+    
+  - name: "link-project"
+    type: "freestyle"
+    description: "Link a project to the Whanos infrastructure"
+    parameters:
+      - string:
+          name: "PROJECT_URL"
+          description: "Git repository URL"
+          default: ""
+      - string:
+          name: "PROJECT_NAME"
+          description: "Project name"
+          default: ""
+      - choice:
+          name: "LANGUAGE"
+          choices:
+            - "c"
+            - "java"
+            - "javascript"
+            - "python"
+            - "befunge"
+          description: "Programming language"
+    buildSteps:
+      - shell: |
+          if [ -z "$PROJECT_URL" ] || [ -z "$PROJECT_NAME" ]; then
+            echo "Error: PROJECT_URL and PROJECT_NAME are required"
+            exit 1
+          fi
+          
+          # Create project job
+          cat > "/var/jenkins_home/jobs/${PROJECT_NAME}/config.xml" << EOF
+          <?xml version='1.0' encoding='UTF-8'?>
+          <project>
+            <actions/>
+            <description>Auto-generated project job for ${PROJECT_NAME}</description>
+            <keepDependencies>false</keepDependencies>
+            <properties/>
+            <scm class="hudson.plugins.git.GitSCM" plugin="git@4.8.3">
+              <configVersion>2</configVersion>
+              <userRemoteConfigs>
+                <hudson.plugins.git.UserRemoteConfig>
+                  <url>${PROJECT_URL}</url>
+                </hudson.plugins.git.UserRemoteConfig>
+              </userRemoteConfigs>
+              <branches>
+                <hudson.plugins.git.BranchSpec>
+                  <name>*/main</name>
+                </hudson.plugins.git.BranchSpec>
+                <hudson.plugins.git.BranchSpec>
+                  <name>*/master</name>
+                </hudson.plugins.git.BranchSpec>
+              </branches>
+              <doGenerateSubmoduleConfigurations>false</doGenerateSubmoduleConfigurations>
+              <submoduleCfg class="list"/>
+              <extensions/>
+            </scm>
+            <canRoam>true</canRoam>
+            <disabled>false</disabled>
+            <blockBuildWhenDownstreamBuilding>false</blockBuildWhenDownstreamBuilding>
+            <blockBuildWhenUpstreamBuilding>false</blockBuildWhenUpstreamBuilding>
+            <triggers>
+              <hudson.triggers.SCMTrigger>
+                <spec>*/1 * * * *</spec>
+              </hudson.triggers.SCMTrigger>
+            </triggers>
+            <concurrentBuild>false</concurrentBuild>
+            <builders>
+              <hudson.tasks.Shell>
+                <command>
+                  # Detect if it's a standalone or base image project
+                  if [ -f Dockerfile ]; then
+                    # Base image project - build custom image
+                    docker build -t ${PROJECT_NAME}:latest .
+                  else
+                    # Standalone project - use whanos image
+                    docker build -t ${PROJECT_NAME}:latest -f images/${LANGUAGE}/Dockerfile.standalone .
+                  fi
+                  
+                  # Check for whanos.yml deployment configuration
+                  if [ -f whanos.yml ]; then
+                    # Deploy to Kubernetes
+                    kubectl apply -f - << EOF
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: ${PROJECT_NAME}
+            labels:
+              app: ${PROJECT_NAME}
+          spec:
+            replicas: 1
+            selector:
+              matchLabels:
+                app: ${PROJECT_NAME}
+            template:
+              metadata:
+                labels:
+                  app: ${PROJECT_NAME}
+              spec:
+                containers:
+                - name: ${PROJECT_NAME}
+                  image: ${PROJECT_NAME}:latest
+                  ports:
+                  - containerPort: 80
+          EOF
+                    
+                    # Create service if ports are defined in whanos.yml
+                    kubectl apply -f - << EOF
+          apiVersion: v1
+          kind: Service
+          metadata:
+            name: ${PROJECT_NAME}-service
+          spec:
+            selector:
+              app: ${PROJECT_NAME}
+            ports:
+            - port: 80
+              targetPort: 80
+            type: LoadBalancer
+          EOF
+                  fi
+                </command>
+              </hudson.tasks.Shell>
+            </builders>
+            <publishers/>
+            <buildWrappers/>
+          </project>
+          EOF
+          
+          echo "Project ${PROJECT_NAME} has been linked successfully!"
+          echo "Repository: ${PROJECT_URL}"
+          echo "Language: ${LANGUAGE}"

@@ -1,0 +1,41 @@
+FROM node:16-alpine
+
+# Set working directory
+WORKDIR /app
+
+# Set shell to bash
+SHELL ["/bin/bash", "-c"]
+
+# Copy dependency files
+COPY package*.json ./
+COPY yarn.lock* ./
+COPY pnpm-lock.yaml* ./
+
+# Install dependencies
+RUN if [ -f yarn.lock ]; then \
+        yarn install --production; \
+    elif [ -f pnpm-lock.yaml ]; then \
+        npm install -g pnpm && pnpm install --production; \
+    else \
+        npm install --production; \
+    fi
+
+# Copy source files
+COPY *.js ./
+COPY src/ ./src/
+COPY lib/ ./lib/
+
+# Remove source files after copying (keep only necessary files for runtime)
+RUN rm -f package*.json yarn.lock* pnpm-lock.yaml*
+
+# Find the main entry point
+RUN if [ -f package.json ]; then \
+        MAIN_FILE=$(node -e "console.log(require('./package.json').main || 'index.js')"); \
+        echo "node $MAIN_FILE" > run.sh; \
+    else \
+        echo "node index.js" > run.sh; \
+    fi && \
+    chmod +x run.sh
+
+# Set the default command to run the application
+CMD ["./run.sh"]

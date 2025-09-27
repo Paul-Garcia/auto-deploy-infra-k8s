@@ -1,0 +1,29 @@
+FROM ubuntu:20.04
+
+# Set working directory
+WORKDIR /app
+
+# Install befunge interpreter and dependencies
+RUN apt-get update && \
+    apt-get install -y befunge93 && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Set shell to bash
+SHELL ["/bin/bash", "-c"]
+
+# Copy source files
+COPY *.bf ./
+
+# Find the main befunge file and create run script
+RUN MAIN_BF=$(ls *.bf 2>/dev/null | head -1) && \
+    if [ -n "$MAIN_BF" ]; then \
+        echo "befunge93 $MAIN_BF" > run.sh && \
+        chmod +x run.sh; \
+    else \
+        echo "echo 'No .bf files found'" > run.sh && \
+        chmod +x run.sh; \
+    fi
+
+# Set the default command to run the application
+CMD ["./run.sh"]

@@ -1,0 +1,43 @@
+---
+# Global variables for Whanos infrastructure
+
+# Kubernetes configuration
+kube_version: "1.28"
+kube_network_plugin: "calico"
+kube_pods_cidr: "10.244.0.0/16"
+kube_service_cidr: "10.96.0.0/12"
+
+# Docker configuration
+docker_version: "24.0"
+docker_registry_url: "registry.whanos.local:5000"
+
+# Jenkins configuration
+jenkins_admin_user: "admin"
+jenkins_admin_password: "admin"
+jenkins_port: 8080
+jenkins_plugins:
+  - git
+  - docker-plugin
+  - kubernetes
+  - pipeline
+  - configuration-as-code
+  - blueocean
+
+# Network configuration
+whanos_domain: "whanos.local"
+
+# Security
+enable_firewall: true
+allowed_ports:
+  - "22"    # SSH
+  - "80"    # HTTP
+  - "443"   # HTTPS
+  - "8080"  # Jenkins
+  - "30000" # Kubernetes Dashboard
+  - "6443"  # Kubernetes API
+  - "2379"  # etcd
+  - "2380"  # etcd
+  - "10250" # kubelet
+  - "10251" # kube-scheduler
+  - "10252" # kube-controller-manager
+  - "10255" # kubelet read-only

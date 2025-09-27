@@ -1,0 +1,48 @@
+---
+- name: Create Docker registry directory
+  file:
+    path: /opt/docker-registry
+    state: directory
+    mode: '0755'
+
+- name: Create Docker registry data directory
+  file:
+    path: /opt/docker-registry/data
+    state: directory
+    mode: '0755'
+
+- name: Create Docker registry configuration
+  copy:
+    content: |
+      version: 0.1
+      log:
+        fields:
+          service: registry
+      storage:
+        filesystem:
+          rootdirectory: /var/lib/registry
+      http:
+        addr: :5000
+        headers:
+          X-Content-Type-Options: [nosniff]
+      health:
+        storagedriver:
+          enabled: true
+          interval: 10s
+          threshold: 3
+    dest: /opt/docker-registry/config.yml
+    mode: '0644'
+
+- name: Start Docker registry container
+  docker_container:
+    name: docker-registry
+    image: registry:2
+    state: started
+    restart_policy: always
+    ports:
+      - "5000:5000"
+    volumes:
+      - "/opt/docker-registry/data:/var/lib/registry"
+      - "/opt/docker-registry/config.yml:/etc/docker/registry/config.yml"
+    env:
+      REGISTRY_STORAGE_FILESYSTEM_ROOTDIRECTORY: "/var/lib/registry"

@@ -1,0 +1,10 @@
+FROM python:3.9-slim
+
+# Set working directory
+WORKDIR /app
+
+# Set shell to bash
+SHELL ["/bin/bash", "-c"]
+
+# Default command
+CMD ["python", "--version"]

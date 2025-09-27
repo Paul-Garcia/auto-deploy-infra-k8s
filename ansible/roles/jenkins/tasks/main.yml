@@ -1,0 +1,48 @@
+---
+- name: Add Jenkins repository key
+  apt_key:
+    url: https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
+    state: present
+
+- name: Add Jenkins repository
+  apt_repository:
+    repo: "deb https://pkg.jenkins.io/debian-stable binary/"
+    state: present
+
+- name: Install Jenkins
+  apt:
+    name: jenkins
+    state: present
+
+- name: Start and enable Jenkins
+  systemd:
+    name: jenkins
+    state: started
+    enabled: yes
+
+- name: Add Jenkins user to docker group
+  user:
+    name: jenkins
+    groups: docker
+    append: yes
+
+- name: Wait for Jenkins to start
+  wait_for:
+    port: 8080
+    delay: 30
+
+- name: Copy Jenkins configuration
+  copy:
+    src: "{{ playbook_dir }}/../jenkins/jenkins.yaml"
+    dest: /var/lib/jenkins/jenkins.yaml
+    owner: jenkins
+    group: jenkins
+    mode: '0644'
+
+- name: Copy Whanos images to Jenkins workspace
+  copy:
+    src: "{{ playbook_dir }}/../images/"
+    dest: /home/jenkins/workspace/whanos-images/images/
+    owner: jenkins
+    group: jenkins
+    mode: '0755'

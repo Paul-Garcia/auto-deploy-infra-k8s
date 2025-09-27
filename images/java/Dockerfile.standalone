@@ -1,0 +1,45 @@
+FROM openjdk:11-jdk
+
+# Set working directory
+WORKDIR /app
+
+# Set shell to bash
+SHELL ["/bin/bash", "-c"]
+
+# Copy dependency files
+COPY pom.xml* ./
+COPY build.gradle* ./
+COPY gradle.properties* ./
+COPY gradlew* ./
+COPY settings.gradle* ./
+COPY gradle/ ./gradle/
+
+# Copy source files
+COPY src/ ./src/
+
+# Build the application
+RUN if [ -f pom.xml ]; then \
+        mvn clean package -DskipTests; \
+    elif [ -f build.gradle ]; then \
+        if [ -f gradlew ]; then ./gradlew build -x test; \
+        else gradle build -x test; fi; \
+    else \
+        javac -d . src/main/java/*.java; \
+    fi
+
+# Remove source files and build artifacts, keep only jar/war files
+RUN rm -rf src/ pom.xml* build.gradle* gradle.properties* gradlew* settings.gradle* gradle/ target/ build/ && \
+    find . -name "*.java" -delete
+
+# Find and set the main jar/war file
+RUN MAIN_JAR=$(find . -name "*.jar" -not -name "*sources*" -not -name "*javadoc*" | head -1) && \
+    if [ -n "$MAIN_JAR" ]; then \
+        echo "java -jar $MAIN_JAR" > run.sh && \
+        chmod +x run.sh; \
+    else \
+        echo "java -cp . Main" > run.sh && \
+        chmod +x run.sh; \
+    fi
+
+# Set the default command to run the application
+CMD ["./run.sh"]

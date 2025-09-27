@@ -1,0 +1,37 @@
+FROM gcc:latest
+
+# Set working directory
+WORKDIR /app
+
+# Install build essentials
+RUN apt-get update && \
+    apt-get install -y build-essential && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Set shell to bash
+SHELL ["/bin/bash", "-c"]
+
+# Copy dependency files (Makefile, CMakeLists.txt, etc.)
+COPY Makefile* ./
+COPY CMakeLists.txt* ./
+COPY *.h ./
+
+# Copy source files
+COPY *.c ./
+
+# Compile the application
+RUN if [ -f Makefile ]; then \
+        make; \
+    elif [ -f CMakeLists.txt ]; then \
+        mkdir -p build && cd build && cmake .. && make; \
+    else \
+        gcc -o app *.c; \
+    fi
+
+# Remove source files and dependencies, keep only executable
+RUN rm -f *.c *.h Makefile* CMakeLists.txt* && \
+    if [ -d build ]; then rm -rf build; fi
+
+# Set the default command to run the compiled application
+CMD ["./app"]
